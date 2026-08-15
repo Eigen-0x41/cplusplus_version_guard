@@ -1,0 +1,82 @@
+# mylib.core バージョンガード（library_spec.md 4.1.1節・8章）の
+# 実機検証用ワークフロー・たたき台。
+#
+# 目的: 「Clang 17+ / GCC 14+ / MSVC 17.4+」という暫定値の妥当性を、
+#        実際に各バージョンでビルドして確認する。
+#
+# 注記（重要・要調整）: modules関連のビルドフラグはコンパイラ・バージョンにより
+# 差異が大きく、下記フラグは一次情報未検証のたたき台です。
+# 実行結果のエラーメッセージを見ながら調整してください。
+
+name: mylib version-gate verification
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'test/version_gate/**'
+      - '.github/workflows/version-gate.yml'
+
+jobs:
+  linux-clang:
+    strategy:
+      fail-fast: false
+      matrix:
+        clang: [16, 17, 18]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Clang ${{ matrix.clang }}
+        run: |
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh ${{ matrix.clang }}
+
+      - name: Build mylib.core (C++23 modules)
+        # TODO: -fmodules / -stdlib=libc++ 等のフラグは要調整。
+        # libc++ の import std; 対応状況もバージョンにより異なる。
+        run: |
+          clang++-${{ matrix.clang }} -std=c++23 -stdlib=libc++ \
+            -fmodules -fprebuilt-module-path=. \
+            --precompile test/version_gate/core.cppm -o core.pcm
+        continue-on-error: true
+
+  linux-gcc:
+    strategy:
+      fail-fast: false
+      matrix:
+        gcc: [13, 14, 15]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GCC ${{ matrix.gcc }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-${{ matrix.gcc }} g++-${{ matrix.gcc }}
+
+      - name: Build mylib.core (C++23 modules)
+        # TODO: GCCのmodules対応は -fmodules-ts (旧) / C++20以降の標準対応で
+        # 挙動が変わる。バージョンごとに要調整。
+        run: |
+          g++-${{ matrix.gcc }} -std=c++23 -fmodules-ts \
+            -c test/version_gate/core.cppm -o core.o
+        continue-on-error: true
+
+  windows-msvc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build mylib.core (C++23 modules)
+        # TODO: MSVCのモジュールビルドコマンド（/interface 等）は
+        # Visual Studioバージョンにより差異あり。要調整。
+        shell: cmd
+        run: |
+          cl /std:c++latest /experimental:module /interface /TP ^
+             test\version_gate\core.cppm
+        continue-on-error: true
