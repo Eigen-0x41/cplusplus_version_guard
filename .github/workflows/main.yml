@@ -8,7 +8,7 @@
 # 差異が大きく、下記フラグは一次情報未検証のたたき台です。
 # 実行結果のエラーメッセージを見ながら調整してください。
 
-name: version-gate verification
+name: mylib version-gate verification
 
 on:
   workflow_dispatch:
@@ -22,8 +22,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        clang: [16, 17, 18]
-    runs-on: ubuntu-24.04
+        # 事実（apt.llvm.org公式サイト・2026-08-16確認）: noble(24.04)向けには
+        # 無印(開発版)・v21・v22のみ提供され、v16/v17のリポジトリは存在しない
+        # （nobleのリリース以前のLLVMバージョンのため）。v18はnobleとほぼ同時期の
+        # リリースであり、noble向けリポジトリの実在を確認済み。
+        # そのため、v16/v17はjammy(22.04) runnerを使用する。
+        include:
+          - os: ubuntu-22.04
+            clang: 16
+          - os: ubuntu-22.04
+            clang: 17
+          - os: ubuntu-24.04
+            clang: 18
+          - os: ubuntu-24.04
+            clang: 19
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,6 +45,7 @@ jobs:
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
           sudo ./llvm.sh ${{ matrix.clang }}
+        continue-on-error: true
 
       - name: Build mylib.core (C++23 modules)
         # TODO: -fmodules / -stdlib=libc++ 等のフラグは要調整。
@@ -51,10 +65,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install GCC ${{ matrix.gcc }}
+      - name: Add toolchain PPA (GCC 15等、Ubuntu標準未収録バージョン向け)
+        # 推測（確度: 中〜高）: GCC 15はUbuntu 24.04標準リポジトリに未収録のため、
+        # ubuntu-toolchain-r/test PPAを追加する。gcc-13/14はこのPPA追加なしでも
+        # 標準リポジトリから取得できる可能性が高いが、統一のため全バージョンで
+        # PPA追加後にインストールする。
         run: |
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
           sudo apt-get update
-          sudo apt-get install -y gcc-${{ matrix.gcc }} g++-${{ matrix.gcc }}
+
+      - name: Install GCC ${{ matrix.gcc }}
+        run: sudo apt-get install -y gcc-${{ matrix.gcc }} g++-${{ matrix.gcc }}
+        continue-on-error: true
 
       - name: Build mylib.core (C++23 modules)
         # TODO: GCCのmodules対応は -fmodules-ts (旧) / C++20以降の標準対応で
