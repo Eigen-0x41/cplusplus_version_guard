@@ -8,7 +8,7 @@
 # 差異が大きく、下記フラグは一次情報未検証のたたき台です。
 # 実行結果のエラーメッセージを見ながら調整してください。
 
-name: mylib version-gate verification
+name: version-gate verification
 
 on:
   workflow_dispatch:
