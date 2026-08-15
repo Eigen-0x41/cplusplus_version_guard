@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'test/version_gate/**'
+      - 'core.cppm'
       - '.github/workflows/version-gate.yml'
 
 jobs:
@@ -53,7 +53,7 @@ jobs:
         run: |
           clang++-${{ matrix.clang }} -std=c++23 -stdlib=libc++ \
             -fmodules -fprebuilt-module-path=. \
-            --precompile test/version_gate/core.cppm -o core.pcm
+            --precompile core.cppm -o core.pcm
         continue-on-error: true
 
   linux-gcc:
@@ -83,7 +83,7 @@ jobs:
         # 挙動が変わる。バージョンごとに要調整。
         run: |
           g++-${{ matrix.gcc }} -std=c++23 -fmodules-ts \
-            -c test/version_gate/core.cppm -o core.o
+            -c core.cppm -o core.o
         continue-on-error: true
 
   windows-msvc:
@@ -100,5 +100,5 @@ jobs:
         shell: cmd
         run: |
           cl /std:c++latest /experimental:module /interface /TP ^
-             test\version_gate\core.cppm
+             core.cppm
         continue-on-error: true
