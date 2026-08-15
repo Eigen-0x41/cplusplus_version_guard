@@ -10,7 +10,7 @@ static_assert(_MSC_VER >= 1934, "mylib requires MSVC 17.4+ toolset");
 #include <print>
 #include <cstdlib>
 
-int main() {
+void print_cppversion() {
   std::println("__cplusplus: {}", __cplusplus);
   return EXIT_SUCCESS;
 }
